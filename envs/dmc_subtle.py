@@ -146,3 +146,4 @@ def reacher_visual_subtle(time_limit=reacher._DEFAULT_TIME_LIMIT, random=None, e
     task = reacher_standard_reward(target_size=reacher._SMALL_TARGET * SCALES["reacher_subtle"], random=random)
     environment_kwargs = environment_kwargs or {}
     return control.Environment(physics, task, time_limit=time_limit, **environment_kwargs)
+
