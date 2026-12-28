@@ -1,5 +1,7 @@
+import numpy as np
 from dm_control.rl import control
 from dm_control.suite import ball_in_cup, cartpole, finger, point_mass, reacher
+from dm_control.utils import rewards
 from lxml import etree
 
 SCALES = {
@@ -130,5 +132,17 @@ def cartpole_swingup_subtle(time_limit=cartpole._DEFAULT_TIME_LIMIT, random=None
     """Returns the Cartpole Swing-Up task with a thinned pole."""
     physics = _get_cartpole_subtle_physics(random=random)
     task = cartpole.Balance(swing_up=True, sparse=False, random=random)
+    environment_kwargs = environment_kwargs or {}
+    return control.Environment(physics, task, time_limit=time_limit, **environment_kwargs)
+
+class reacher_standard_reward(reacher.Reacher):
+    def get_reward(self, physics):
+        radii = reacher._SMALL_TARGET + physics.named.model.geom_size["finger", 0]  # 0.015 + 0.01
+        return rewards.tolerance(physics.finger_to_target_dist(), (0, radii))
+
+def reacher_visual_subtle(time_limit=reacher._DEFAULT_TIME_LIMIT, random=None, environment_kwargs=None):
+    """Subtle-size target in the picture, Reacher Hard reward zone."""
+    physics = reacher.Physics.from_xml_string(*reacher.get_model_and_assets())
+    task = reacher_standard_reward(target_size=reacher._SMALL_TARGET * SCALES["reacher_subtle"], random=random)
     environment_kwargs = environment_kwargs or {}
     return control.Environment(physics, task, time_limit=time_limit, **environment_kwargs)
