@@ -135,15 +135,56 @@ def cartpole_swingup_subtle(time_limit=cartpole._DEFAULT_TIME_LIMIT, random=None
     environment_kwargs = environment_kwargs or {}
     return control.Environment(physics, task, time_limit=time_limit, **environment_kwargs)
 
+##Added tasks for the CW, subtle visual cues + standard reward area
 class reacher_standard_reward(reacher.Reacher):
     def get_reward(self, physics):
         radii = reacher._SMALL_TARGET + physics.named.model.geom_size["finger", 0]  # 0.015 + 0.01
         return rewards.tolerance(physics.finger_to_target_dist(), (0, radii))
 
 def reacher_visual_subtle(time_limit=reacher._DEFAULT_TIME_LIMIT, random=None, environment_kwargs=None):
-    """Subtle-size target in the picture, Reacher Hard reward zone."""
+    """Subtle visual cue (target drawn at 0.005), original Reacher Hard reward zone (0.025)."""
+    _DEFAULT_SIZE = reacher._SMALL_TARGET
     physics = reacher.Physics.from_xml_string(*reacher.get_model_and_assets())
-    task = reacher_standard_reward(target_size=reacher._SMALL_TARGET * SCALES["reacher_subtle"], random=random)
+    task = reacher_standard_reward(target_size=_DEFAULT_SIZE * SCALES["reacher_subtle"], random=random)
     environment_kwargs = environment_kwargs or {}
     return control.Environment(physics, task, time_limit=time_limit, **environment_kwargs)
 
+def ball_in_cup_catch_visual_subtle(time_limit=ball_in_cup._DEFAULT_TIME_LIMIT, random=None, environment_kwargs=None):
+    """Subtle visual cue (ball drawn at 1/12 size, thin string), original ball physics and catch zone."""
+    _DEFAULT_BALL_SIZE = 0.025  # Default is .025
+    _DEFAULT_STRING_WIDTH = 0.003  # Default is 0.003
+
+    xml_string, assets = ball_in_cup.get_model_and_assets()
+
+    parser = etree.XMLParser(remove_blank_text=True)
+    mjcf = etree.XML(xml_string, parser)
+
+    # Keep the physical ball at full size (same mass, collisions and catch test), but hide it:
+    # MuJoCo draws geom groups 0-2 by default, so group 3 is not drawn.
+    ball = mjcf.find(".//geom[@name='ball']")
+    if ball is not None:
+        ball.set("group", "3")
+        # Draw a Subtle-size ball in its place. It touches nothing and adds no mass.
+        etree.SubElement(
+            ball.getparent(), "geom", name="ball_visual", type="sphere",
+            size=str(_DEFAULT_BALL_SIZE * SCALES["ball_in_cup_catch_subtle"]), material="effector",
+            contype="0", conaffinity="0", density="0",
+        )
+    else:
+        raise ValueError("Element 'ball' not found in XML.")
+
+    # Modify string width
+    string_tendon = mjcf.find(".//tendon/spatial[@name='string']")
+    if string_tendon is not None:
+        string_tendon.set("width", str(_DEFAULT_STRING_WIDTH * SCALES["ball_in_cup_catch_subtle"]))
+    else:
+        raise ValueError("Tendon 'string' not found in XML.")
+
+    modified_xml = etree.tostring(mjcf, pretty_print=True)
+
+    physics = ball_in_cup.Physics.from_xml_string(modified_xml, assets)
+    task = ball_in_cup.BallInCup(random=random)
+    environment_kwargs = environment_kwargs or {}
+    return control.Environment(
+        physics, task, time_limit=time_limit, control_timestep=ball_in_cup._CONTROL_TIMESTEP, **environment_kwargs
+    )
