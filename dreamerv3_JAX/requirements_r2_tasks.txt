@@ -1,0 +1,5 @@
+# Simulators for the R2-Dreamer paper's DMC and DMC-Subtle tasks,
+# at the versions R2-Dreamer pins in ../pyproject.toml.
+dm_control==1.0.28
+mujoco==3.3.0
+numpy==1.26.0

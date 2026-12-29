@@ -1,5 +1,7 @@
 import functools
+import importlib.util
 import os
+import pathlib
 
 import elements
 import embodied
@@ -10,6 +12,16 @@ from dm_control.locomotion.examples import basic_rodent_2020
 
 from . import from_dm
 
+@functools.cache
+def _load_dmc_subtle():
+  # envs/dmc_subtle.py at the root of the R2-Dreamer repo, three folders up
+  # from this file. Loaded from its path because importing the envs package
+  # would run envs/__init__.py, which needs PyTorch.
+  path = pathlib.Path(__file__).resolve().parents[3] / 'envs' / 'dmc_subtle.py'
+  spec = importlib.util.spec_from_file_location('dmc_subtle', path)
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module
 
 class DMC(embodied.Env):
 
@@ -28,7 +40,9 @@ class DMC(embodied.Env):
         camera = self.DEFAULT_CAMERAS.get(domain, 0)
       if domain == 'cup':  # Only domain with multiple words.
         domain = 'ball_in_cup'
-      if domain == 'manip':
+      if env.endswith('_subtle'):  # DMC-Subtle, from envs/dmc_subtle.py
+        env = getattr(_load_dmc_subtle(), env)()
+      elif domain == 'manip':
         env = manipulation.load(task + '_vision')
       elif domain == 'rodent':
         # camera 0: topdown map
